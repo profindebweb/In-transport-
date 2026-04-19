@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Baqita | نقل البضائع - فاس وتازة</title>
+    <meta name="description" content="منصة حقيقية لنقل البضائع بالبيك اب في فاس وتازة. عمولة 8%، محفظة رقمية، باقات اشتراك.">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap');
+        * { font-family: 'Cairo', sans-serif; }
+        body { background: #0a0c10; }
+        .card { background: #1a1d24; border-radius: 1.5rem; border: 1px solid #2a2e38; transition: 0.2s; }
+        .card:hover { border-color: #f59e0b; }
+        .btn-primary { background: #f59e0b; color: #0a0c10; font-weight: bold; padding: 0.5rem 1.5rem; border-radius: 999px; transition: 0.2s; cursor: pointer; }
+        .btn-primary:hover { background: #e68a00; transform: scale(0.98); }
+        .btn-secondary { background: #2a2e38; color: white; padding: 0.5rem 1rem; border-radius: 999px; cursor: pointer; }
+        .badge { background: #f59e0b20; color: #f59e0b; border-radius: 999px; padding: 4px 12px; font-size: 0.75rem; display: inline-block; }
+        .input-field { background: #0f1117; border: 1px solid #2a2e38; border-radius: 1rem; padding: 0.75rem; color: white; width: 100%; }
+        .input-field:focus { outline: none; border-color: #f59e0b; }
+        .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.95); display: flex; align-items: center; justify-content: center; z-index: 1000; }
+        .toast { position: fixed; bottom: 20px; right: 20px; background: #1a1d24; border-right: 4px solid #f59e0b; padding: 12px 20px; border-radius: 12px; z-index: 1100; animation: slideIn 0.3s ease; }
+        @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        .tab-active { background: #f59e0b; color: #0a0c10; }
+        .tab-inactive { background: #2a2e38; color: #aaa; }
+    </style>
+</head>
+<body>
+
+<nav class="bg-black/80 backdrop-blur-md fixed w-full z-50 border-b border-white/10 px-4 py-3">
+    <div class="max-w-6xl mx-auto flex justify-between items-center flex-wrap gap-2">
+        <div class="text-2xl font-bold"><span class="text-amber-500">Baqita</span><span class="text-white">.ma</span></div>
+        <div class="flex gap-3 items-center">
+            <span id="userNameDisplay" class="text-sm"></span>
+            <span id="userRoleDisplay" class="badge"></span>
+            <span id="walletBalance" class="text-amber-500 font-bold">0</span>
+            <button onclick="baqita.logout()" class="text-sm bg-red-600/30 px-3 py-1 rounded-full">خروج</button>
+        </div>
+    </div>
+</nav>
+
+<main class="pt-20 px-4 max-w-6xl mx-auto pb-16">
+    
+    <!-- نافذة تسجيل الدخول -->
+    <div id="authModal" class="modal">
+        <div class="card p-6 w-full max-w-md mx-4">
+            <h2 class="text-2xl font-bold mb-4 text-center">مرحباً بك في Baqita</h2>
+            <p class="text-center text-sm text-gray-400 mb-4">🚛 نقل البضائع بالبيك اب - فاس وتازة</p>
+            <input type="email" id="loginEmail" placeholder="البريد الإلكتروني" class="input-field mb-3">
+            <input type="password" id="loginPassword" placeholder="كلمة المرور" class="input-field mb-3">
+            <input type="text" id="regName" placeholder="الاسم الكامل (للتسجيل)" class="input-field mb-3">
+            <input type="text" id="regPhone" placeholder="رقم الهاتف" class="input-field mb-3">
+            <select id="regCity" class="input-field mb-3">
+                <option value="فاس">📍 فاس</option>
+                <option value="تازة">📍 تازة</option>
+            </select>
+            <div class="flex gap-3 mb-4">
+                <label class="flex items-center gap-1"><input type="radio" name="regRole" value="shipper"> 🚛 شاحن</label>
+                <label class="flex items-center gap-1"><input type="radio" name="regRole" value="driver"> 🚚 سائق</label>
+            </div>
+            <div class="flex gap-3">
+                <button onclick="baqita.login()" class="btn-primary flex-1">دخول</button>
+                <button onclick="baqita.register()" class="bg-gray-700 px-4 py-2 rounded-full flex-1">تسجيل جديد</button>
+            </div>
+            <p class="text-xs text-gray-500 mt-3 text-center">🔥 حساب تجريبي: test@baqita.com / 123456</p>
+        </div>
+    </div>
+
+    <!-- لوحة الشاحن -->
+    <div id="shipperPanel" class="hidden">
+        <div class="card p-6 mb-6">
+            <h2 class="text-xl font-bold mb-4">📦 أعلن عن رحلة نقل</h2>
+            <div class="grid md:grid-cols-2 gap-3">
+                <select id="tripCity" class="input-field">
+                    <option value="فاس">📍 فاس</option>
+                    <option value="تازة">📍 تازة</option>
+                </select>
+                <input type="text" id="tripFrom" placeholder="من (نقطة الانطلاق)" class="input-field">
+                <input type="text" id="tripTo" placeholder="إلى (الوجهة)" class="input-field">
+                <input type="number" id="tripWeight" placeholder="الوزن (كغ)" class="input-field">
+                <input type="number" id="tripPrice" placeholder="السعر المقترح (درهم)" class="input-field">
+                <textarea id="tripDetails" placeholder="تفاصيل إضافية (نوع البضاعة، تاريخ، ملاحظات)" class="input-field md:col-span-2" rows="2"></textarea>
+                <button onclick="baqita.publishTrip()" class="btn-primary md:col-span-2">📢 نشر الطلب</button>
+            </div>
+        </div>
+        <h3 class="text-lg font-bold mb-3">📋 طلباتي السابقة</h3>
+        <div id="shipperTripsList" class="space-y-3"></div>
+    </div>
+
+    <!-- لوحة السائق -->
+    <div id="driverPanel" class="hidden">
+        <div class="card p-6 mb-6">
+            <div class="flex justify-between items-center flex-wrap gap-3">
+                <div><i class="fas fa-wallet text-amber-500 text-xl"></i> <span id="driverWalletBalance" class="text-2xl font-bold text-amber-500">0</span> درهم</div>
+                <div><button onclick="baqita.addCredit()" class="bg-green-600 px-4 py-2 rounded-full">➕ إيداع</button></div>
+            </div>
+            <div class="flex gap-3 mt-3 flex-wrap">
+                <span>⭐ الباقة: <span id="driverPlan" class="font-bold"></span></span>
+                <span>⚡ العمولة: <span id="driverCommission" class="font-bold"></span>%</span>
+            </div>
+            <div class="flex gap-2 mt-3 flex-wrap">
+                <button onclick="baqita.upgradePlan('bronze')" class="text-xs bg-gray-700 px-3 py-1 rounded-full">برونزي 8% (مجاني)</button>
+                <button onclick="baqita.upgradePlan('silver')" class="text-xs bg-gray-700 px-3 py-1 rounded-full">🥈 فضي 5% (100 درهم/شهر)</button>
+                <button onclick="baqita.upgradePlan('gold')" class="text-xs bg-gray-700 px-3 py-1 rounded-full">🥇 ذهبي 3% (250 درهم/شهر)</button>
+            </div>
+        </div>
+        <h3 class="text-lg font-bold mb-3">🚚 طلبات متاحة للنقل</h3>
+        <div id="driverTripsList" class="space-y-3 mb-6"></div>
+        <h3 class="text-lg font-bold mb-3">📋 عروضي السابقة</h3>
+        <div id="myBidsList" class="card p-4"></div>
+    </div>
+
+    <!-- لوحة المدير -->
+    <div id="adminPanel" class="hidden">
+        <h2 class="text-2xl font-bold mb-4">📊 لوحة التحكم - المدير</h2>
+        <div id="adminStats" class="mb-6"></div>
+        <div class="card p-6">
+            <h3 class="text-lg font-bold mb-3">📢 إعلانات مدفوعة</h3>
+            <p class="text-gray-400 mb-3">ادفع 200 درهم لتثبيت طلبك في الأعلى لمدة أسبوع كامل</p>
+            <button onclick="baqita.showAdvertise()" class="btn-primary">طلب إعلان ممول</button>
+        </div>
+    </div>
+
+    <div class="text-center mt-8 text-gray-500 text-sm border-t border-gray-800 pt-6">© 2025 Baqita.ma – أول منصة لنقل البضائع بالبيك اب في فاس وتازة</div>
+</main>
+
+<script type="module">
+    // Firebase Config (الخاص بك)
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getFirestore, collection, addDoc, query, where, orderBy, onSnapshot, doc, updateDoc, getDoc, getDocs, deleteDoc, setDoc, Timestamp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+    import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+
+    const firebaseConfig = {
+        apiKey: "AIzaSyBZ6iqo0v2oHpdrdiWqEL5s2lneL3nS5f4",
+        authDomain: "in-transporter.firebaseapp.com",
+        projectId: "in-transporter",
+        storageBucket: "in-transporter.firebasestorage.app",
+        messagingSenderId: "175821223773",
+        appId: "1:175821223773:web:a92f46b77d407eec7d1ab4",
+        measurementId: "G-F7W39MTGT8"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const auth = getAuth(app);
+
+    let currentUser = null;
+    let currentUserData = null;
+    let tripsUnsubscribe = null;
+
+    function showToast(msg) {
+        let toast = document.createElement('div'); toast.className = 'toast'; toast.innerHTML = msg;
+        document.body.appendChild(toast);
+        setTimeout(() => toast.remove(), 3000);
+    }
+
+    function showPanel(panel) {
+        document.getElementById('shipperPanel').classList.add('hidden');
+        document.getElementById('driverPanel').classList.add('hidden');
+        document.getElementById('adminPanel').classList.add('hidden');
+        if(panel === 'shipper') document.getElementById('shipperPanel').classList.remove('hidden');
+        else if(panel === 'driver') document.getElementById('driverPanel').classList.remove('hidden');
+        else if(panel === 'admin') document.getElementById('adminPanel').classList.remove('hidden');
+    }
+
+    async function loadUserData(uid) {
+        const docRef = doc(db, "users", uid);
+        const docSnap = await getDoc(docRef);
+        if(docSnap.exists()) { currentUserData = docSnap.data(); return currentUserData; }
+        return null;
+    }
+
+    async function loadTripsForShipper() {
+        if(!db || !currentUser) return;
+        const q = query(collection(db, "trips"), where("shipperId", "==", currentUser.uid), orderBy("createdAt", "desc"));
+        const unsub = onSnapshot(q, (snapshot) => {
+            let html = '';
+            snapshot.forEach(doc => {
+                let t = doc.data();
+                html += `<div class="card p-4"><div class="flex justify-between items-start"><div><span class="badge">${t.city}</span><h3 class="font-bold mt-1">${t.from} → ${t.to}</h3><div class="text-sm text-gray-400">${t.weight} كغ | ${t.price} درهم</div><div class="text-xs text-gray-500 mt-1">${t.details || ''}</div></div><div><button onclick="baqita.deleteTrip('${doc.id}')" class="text-red-500 text-sm">🗑️ حذف</button></div></div><div class="text-xs text-gray-500 mt-2">${t.status === 'open' ? '🟢 قيد الانتظار' : (t.status === 'pending' ? '🟡 قيد المراجعة' : '✅ مكتمل')}</div></div>`;
+            });
+            document.getElementById('shipperTripsList').innerHTML = html || '<div class="text-center text-gray-500">لا توجد طلبات</div>';
+        });
+        if(tripsUnsubscribe) tripsUnsubscribe();
+        tripsUnsubscribe = unsub;
+    }
+
+    async function loadTripsForDriver() {
+        if(!db) return;
+        const q = query(collection(db, "trips"), where("status", "==", "open"), orderBy("createdAt", "desc"));
+        onSnapshot(q, (snapshot) => {
+            let html = '';
+            snapshot.forEach(doc => {
+                let t = doc.data();
+                let cityMatch = (!currentUserData?.city || currentUserData.city === 'all' || t.city === currentUserData.city);
+                if(!cityMatch) return;
+                html += `<div class="card p-4"><div class="flex justify-between items-start"><div><span class="badge">${t.city}</span><h3 class="font-bold">${t.from} → ${t.to}</h3><div class="text-sm text-gray-400">${t.weight} كغ | ${t.price} درهم</div><div class="text-xs text-gray-500">${t.details || ''}</div></div><div><button onclick="baqita.placeBid('${doc.id}', ${t.price})" class="btn-primary text-xs px-3 py-1 rounded-full">تقدّم بعرض</button></div></div></div>`;
+            });
+            document.getElementById('driverTripsList').innerHTML = html || '<div class="text-center text-gray-500">لا توجد طلبات متاحة</div>';
+        });
+    }
+
+    async function loadMyBids() {
+        if(!db || !currentUser) return;
+        const q = query(collection(db, "bids"), where("driverId", "==", currentUser.uid));
+        onSnapshot(q, (snapshot) => {
+            let html = '';
+            snapshot.forEach(doc => {
+                let b = doc.data();
+                let statusText = b.status === 'pending' ? '🟡 قيد المراجعة' : (b.status === 'accepted' ? '✅ مقبول' : '❌ مرفوض');
+                html += `<div class="flex justify-between border-b border-gray-800 py-2"><span>🚚 رحلة: ${b.tripId?.slice(0,8)}</span><span>💰 ${b.price} درهم</span><span>${statusText}</span></div>`;
+            });
+            document.getElementById('myBidsList').innerHTML = html || '<div class="text-gray-500">لا توجد عروض</div>';
+        });
+    }
+
+    async function loadAdminStats() {
+        const usersSnap = await getDocs(collection(db, "users"));
+        const tripsSnap = await getDocs(collection(db, "trips"));
+        const bidsSnap = await getDocs(collection(db, "bids"));
+        document.getElementById('adminStats').innerHTML = `
+            <div class="grid grid-cols-3 gap-4">
+                <div class="card p-4 text-center"><div class="text-2xl font-bold text-amber-500">${usersSnap.size}</div><div>👥 مستخدمين</div></div>
+                <div class="card p-4 text-center"><div class="text-2xl font-bold text-amber-500">${tripsSnap.size}</div><div>📦 رحلات</div></div>
+                <div class="card p-4 text-center"><div class="text-2xl font-bold text-amber-500">${bidsSnap.size}</div><div>📋 عروض</div></div>
+            </div>
+        `;
+    }
+
+    function updateUIForUser() {
+        if(!currentUser) {
+            document.getElementById('authModal').classList.remove('hidden');
+            return;
+        }
+        document.getElementById('authModal').classList.add('hidden');
+        document.getElementById('userNameDisplay').innerText = currentUserData?.name || currentUser.email;
+        document.getElementById('userRoleDisplay').innerText = currentUserData?.role === 'shipper' ? 'شاحن' : (currentUserData?.role === 'admin' ? 'مدير' : 'سائق');
+        document.getElementById('walletBalance').innerText = currentUserData?.wallet || 0;
+        
+        if(currentUserData?.role === 'shipper') {
+            showPanel('shipper');
+            loadTripsForShipper();
+        } else if(currentUserData?.role === 'driver') {
+            showPanel('driver');
+            document.getElementById('driverWalletBalance').innerText = currentUserData?.wallet || 0;
+            document.getElementById('driverPlan').innerText = currentUserData?.plan === 'silver' ? '🥈 فضي' : (currentUserData?.plan === 'gold' ? '🥇 ذهبي' : '🥉 برونزي');
+            document.getElementById('driverCommission').innerText = currentUserData?.commissionRate || 8;
+            loadTripsForDriver();
+            loadMyBids();
+        } else if(currentUserData?.role === 'admin') {
+            showPanel('admin');
+            loadAdminStats();
+        }
+    }
+
+    window.baqita = {
+        login: async () => {
+            let email = document.getElementById('loginEmail').value;
+            let pwd = document.getElementById('loginPassword').value;
+            try {
+                let res = await signInWithEmailAndPassword(auth, email, pwd);
+                currentUser = res.user;
+                await loadUserData(currentUser.uid);
+                updateUIForUser();
+                showToast('✅ تم تسجيل الدخول بنجاح');
+            } catch(e) { showToast('❌ خطأ: '+e.message); }
+        },
+        register: async () => {
+            let email = document.getElementById('loginEmail').value;
+            let pwd = document.getElementById('loginPassword').value;
+            let name = document.getElementById('regName').value;
+            let role = document.querySelector('input[name="regRole"]:checked')?.value;
+            let phone = document.getElementById('regPhone').value;
+            let city = document.getElementById('regCity').value;
+            if(!email || !pwd || !name || !role) { showToast('❌ املأ جميع الحقول'); return; }
+            try {
+                let res = await createUserWithEmailAndPassword(auth, email, pwd);
+                let userData = {
+                    uid: res.user.uid, email, role, name, phone, city,
+                    wallet: role === 'driver' ? 500 : 0,
+                    plan: 'bronze', commissionRate: 8,
+                    createdAt: Timestamp.now(), totalEarnings: 0, tripsCompleted: 0
+                };
+                await setDoc(doc(db, "users", res.user.uid), userData);
+                currentUser = res.user;
+                currentUserData = userData;
+                updateUIForUser();
+                showToast('✅ تم التسجيل بنجاح');
+            } catch(e) { showToast('❌ '+e.message); }
+        },
+        logout: async () => { await signOut(auth); location.reload(); },
+        publishTrip: async () => {
+            if(!db || !currentUser) return;
+            let city = document.getElementById('tripCity').value;
+            let from = document.getElementById('tripFrom').value;
+            let to = document.getElementById('tripTo').value;
+            let weight = parseInt(document.getElementById('tripWeight').value);
+            let price = parseInt(document.getElementById('tripPrice').value);
+            let details = document.getElementById('tripDetails').value;
+            if(!from || !to || !weight || !price) { showToast('❌ املأ جميع الحقول'); return; }
+            await addDoc(collection(db, "trips"), {
+                city, from, to, weight, price, details, shipperId: currentUser.uid, shipperName: currentUserData?.name,
+                status: "open", createdAt: Timestamp.now(), isAd: false
+            });
+            showToast('✅ تم نشر طلبك بنجاح');
+            document.getElementById('tripFrom').value = ''; document.getElementById('tripTo').value = '';
+            document.getElementById('tripWeight').value = ''; document.getElementById('tripPrice').value = '';
+            document.getElementById('tripDetails').value = '';
+        },
+        placeBid: async (tripId, tripPrice) => {
+            if(!db || !currentUser) return;
+            let commission = Math.floor(tripPrice * (currentUserData?.commissionRate || 8) / 100);
+            if((currentUserData?.wallet || 0) < commission) { showToast(`❌ رصيد غير كافٍ. العمولة: ${commission} درهم`); return; }
+            await updateDoc(doc(db, "users", currentUser.uid), { wallet: (currentUserData.wallet - commission) });
+            await addDoc(collection(db, "bids"), {
+                tripId, driverId: currentUser.uid, driverName: currentUserData?.name, price: tripPrice, commission, driverEarn: tripPrice - commission,
+                status: "pending", createdAt: Timestamp.now()
+            });
+            await updateDoc(doc(db, "trips", tripId), { status: "pending" });
+            showToast(`✅ تم تقديم عرضك! تم خصم عمولة ${commission} درهم`);
+            setTimeout(() => location.reload(), 1500);
+        },
+        upgradePlan: async (plan) => {
+            if(!db || !currentUser) return;
+            let cost = plan === 'silver' ? 100 : (plan === 'gold' ? 250 : 0);
+            if(cost > (currentUserData?.wallet || 0)) { showToast(`❌ رصيد غير كافٍ - تحتاج ${cost} درهم`); return; }
+            let commissionRate = plan === 'silver' ? 5 : (plan === 'gold' ? 3 : 8);
+            await updateDoc(doc(db, "users", currentUser.uid), { wallet: (currentUserData.wallet - cost), plan: plan, commissionRate: commissionRate });
+            showToast(`✅ تم الترقية إلى ${plan === 'silver' ? 'فضي' : (plan === 'gold' ? 'ذهبي' : 'برونزي')} - عمولة ${commissionRate}%`);
+            location.reload();
+        },
+        addCredit: async () => {
+            let amt = prompt('💰 مبلغ الإيداع (درهم):');
+            if(amt && !isNaN(amt) && parseInt(amt) > 0) {
+                await updateDoc(doc(db, "users", currentUser.uid), { wallet: (currentUserData.wallet + parseInt(amt)) });
+                showToast(`✅ تم إضافة ${amt} درهم إلى محفظتك`);
+                location.reload();
+            }
+        },
+        deleteTrip: async (tripId) => {
+            if(confirm('هل تريد حذف هذه الرحلة؟')) { await deleteDoc(doc(db, "trips", tripId)); showToast('✅ تم الحذف'); }
+        },
+        showAdvertise: () => { showToast('📢 للإعلانات المدفوعة (200 درهم/أسبوع): اتصل بنا على 0646738349'); }
+    };
+
+    onAuthStateChanged(auth, async (user) => {
+        if(user) {
+            currentUser = user;
+            await loadUserData(user.uid);
+            updateUIForUser();
+        } else {
+            document.getElementById('authModal').classList.remove('hidden');
+        }
+    });
+</script>
+</body>
+</html>
